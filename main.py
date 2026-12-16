@@ -1,4 +1,7 @@
-
+import logging
+import datetime
+import inngest
+import inngest.fast_api
 from fastapi import FastAPI, BackgroundTasks, HTTPException
 from fastapi.responses import FileResponse
 from pathlib import Path
@@ -8,6 +11,21 @@ import sys
 import shutil
 
 app = FastAPI()
+inngest_client = inngest.Inngest(
+    app_id="report-api",
+    logger=logging.getLogger("uvicorn"),
+)
+
+@inngest_client.create_function(
+    fn_id="say-hello",
+    trigger=inngest.TriggerEvent(event="test/hello"),
+)
+async def say_hello(ctx: inngest.Context):
+    await ctx.step.sleep(
+        "wait-five-seconds",
+        datetime.timedelta(seconds=5)
+    )
+    return "Hello from the background!"
 
 BASE_DIR = Path(__file__).resolve().parent
 REPORTS_DIR = BASE_DIR / "reports"
@@ -85,3 +103,4 @@ def download_report(job_id: str):
         media_type="application/pdf",
         filename="sales_report.pdf"
     )
+inngest.fast_api.serve(app, inngest_client, [say_hello])
