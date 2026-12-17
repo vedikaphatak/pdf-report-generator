@@ -1,124 +1,151 @@
-# PDF Report Generator
+# Background PDF Report Generator
 
-A Python-based reporting application that retrieves order data from SQLite, performs SQL aggregations, generates PDF sales reports, and provides API-based background report generation using FastAPI.
+A Python-based background job processing system built using **FastAPI** and **Inngest**. It accepts report-generation requests, processes them asynchronously, tracks job status, and provides a downloadable PDF report.
 
 ## Features
 
-- SQLite database with 200 sample shop orders.
-- SQL-based sales calculations.
-- Total orders, total revenue and average order value.
-- Product-wise and daily revenue reports.
-- PDF generation using Playwright and Chromium.
-- FastAPI endpoints for generating reports and checking job status.
-- Background PDF generation.
-- Unique PDF files for generated jobs.
-- PDF download endpoint.
+- Asynchronous PDF report generation
+- Fast API response using HTTP 202 Accepted
+- Background job execution with Inngest
+- Job status tracking
+- PDF report download endpoint
+- Configured retry attempts for failed executions
+- Named Inngest steps for retry-safe execution
+- SQLite database for report data
 
 ## Tech Stack
 
 - Python
 - FastAPI
+- Inngest
 - SQLite
-- SQL
-- Playwright
-- Chromium
-- Git and GitHub
+- Uvicorn
+- PowerShell
 
 ## Project Structure
 
 ```text
 pdf-report-generator/
 │
-├── scripts/
-│   ├── seed.py
-│   ├── report_data.py
-│   └── generate_report.py
-│
-├── reports/
 ├── main.py
 ├── requirements.txt
-├── .gitignore
-└── README.md
+├── README.md
+├── report.db
+│
+├── reports/
+│   └── Generated PDF reports
+│
+└── scripts/
+    └── generate_report.py
 ```
 
-## Setup and Installation
+## Installation
 
-### 1. Clone the repository
+Clone the repository:
 
 ```bash
 git clone https://github.com/vedikaphatak/pdf-report-generator.git
 cd pdf-report-generator
 ```
 
-### 2. Create a virtual environment
+Create a virtual environment:
 
-```bash
+```powershell
 python -m venv .venv
 ```
 
-### 3. Activate the environment on Windows
+Activate it:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 4. Install dependencies
+Install dependencies:
 
-```bash
-python -m pip install -r requirements.txt
+```powershell
+pip install -r requirements.txt
 ```
 
-### 5. Install Chromium
+## Run the Application
 
-```bash
-python -m playwright install chromium
+### Terminal 1 — Start FastAPI
+
+```powershell
+$env:INNGEST_DEV="1"
+python -m uvicorn main:app --reload
 ```
 
-### 6. Generate sample data
+### Terminal 2 — Start Inngest Dev Server
 
-```bash
-python scripts/seed.py
+```powershell
+npx inngest-cli@latest dev -u http://localhost:8000/api/inngest
 ```
 
-### 7. Start the FastAPI server
+Open the Inngest dashboard:
 
-```bash
-python -m uvicorn main:app --reload --port 8000
-```
+http://localhost:8288
 
 ## API Endpoints
 
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Check API status |
-| POST | `/reports/generate` | Start PDF generation |
-| GET | `/jobs/{job_id}` | Check background job status |
+| GET | `/health` | Check API health |
+| POST | `/reports` | Submit a report-generation job |
+| GET | `/reports/{job_id}` | Check job status |
 | GET | `/reports/{job_id}/file` | Download generated PDF |
 
-Interactive API documentation:
+## Job Processing Workflow
 
-`http://localhost:8000/docs`
+1. Client sends a POST request to `/reports`.
+2. FastAPI creates a unique job ID.
+3. FastAPI sends a `report/generate` event to Inngest.
+4. API immediately responds with HTTP 202 Accepted.
+5. Inngest executes the background function.
+6. The report-generation script creates a PDF.
+7. Job status is updated.
+8. Client checks the status endpoint.
+9. Once completed, the PDF can be downloaded.
 
-## Report Contents
+## Retry Configuration
 
-The generated PDF includes:
+The background function is configured with two retries:
 
-- Total number of orders
-- Total sales revenue
-- Average order value
-- Product-wise revenue
-- Daily revenue
+```python
+retries=2
+```
 
-## Current Limitations
+Inngest retries failed function executions according to this configuration.
 
-- Background job status is stored in memory and is lost when the server restarts.
-- The application currently uses a local SQLite database.
-- Scheduled report generation is not implemented.
+## Testing
+
+Submit a report-generation request:
+
+```powershell
+Invoke-WebRequest -Method POST -Uri "http://127.0.0.1:8000/reports" -UseBasicParsing
+```
+
+Check the job status:
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:8000/reports/YOUR_JOB_ID"
+```
+
+Download the PDF:
+
+```powershell
+Invoke-WebRequest "http://127.0.0.1:8000/reports/YOUR_JOB_ID/file" -OutFile ".\reports\test-report.pdf" -UseBasicParsing
+```
+
+## Current Implementation Notes
+
+- Job status is currently stored in an in-memory dictionary.
+- The report data is stored in SQLite.
+- The Inngest function has retry configuration.
+- The PDF generation uses a named Inngest step.
+- Persistent job-status storage and external failure notifications are future improvements unless separately implemented and tested.
 
 ## Author
 
-**Vedika Phatak**
+Vedika Phatak
 
 GitHub: https://github.com/vedikaphatak
-
-Project Repository: https://github.com/vedikaphatak/pdf-report-generator

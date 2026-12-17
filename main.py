@@ -30,6 +30,7 @@ def health():
     return {"status": "ok"}
 
 def create_pdf(job_id):
+    
     saved_pdf = REPORTS_DIR / f"{job_id}.pdf"
 
     # Idempotency: don't generate the same report twice
